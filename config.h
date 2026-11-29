@@ -1,3 +1,5 @@
+#include <stdbool.h>
+#include <stdint.h>
 #include "hardware/flash.h"
 #define OFFSET_DIV 8
 #define OFFSET_MIN 6200
@@ -6,8 +8,8 @@
 #define VER_HI 3
 #define VER_LO 1
 
-bool is_configured();
-void init_config();
+bool is_configured(uint8_t * cid);
+void init_config(uint8_t * cid);
 bool is_inited();
 void erase_config();
 void add_boot_record(int offset);

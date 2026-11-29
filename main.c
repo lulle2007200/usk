@@ -19,7 +19,7 @@
 #include "pio_upload.h"
 #include "pins.h"
 
-bool write_payload(bool clear_persistent);
+void write_payload(bool clear_persistent);
 
 // overclock to 200 MHz
 void init_system() {

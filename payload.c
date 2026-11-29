@@ -90,6 +90,7 @@ uint16_t crc_itu_t(uint16_t crc, const uint8_t *buffer, size_t len)
     if (!table_prepared)
     {
         crc_prepare_table();
+        table_prepared = true;
     }
 	while (len--)
 		crc = crc_itu_t_byte(crc, *buffer++);
@@ -131,18 +132,21 @@ void __time_critical_func(cmd_write)(uint8_t cmd, uint32_t argument)
     pio_sm_set_enabled(pio0, SM_OUT, true);
 
 	data[0] = cmd | 0x40;
-	*(uint32_t *) &data[1] = __builtin_bswap32(argument);
+	data[1] = (argument >> 24) & 0xFF;
+	data[2] = (argument >> 16) & 0xFF;
+	data[3] = (argument >> 8) & 0xFF;
+	data[4] = argument & 0xFF;
 	data[5] = (crc7(data, 5) << 1) | 1;
     uint32_t fifo[3];
     fifo[0] = 0xFFCF0000 | (data[0] << 8) | data[1];
-    fifo[1] = __builtin_bswap32(*(uint32_t*)(data + 2));
+    fifo[1] = ((uint32_t)data[2] << 24) | ((uint32_t)data[3] << 16) | ((uint32_t)data[4] << 8) | data[5];
     fifo[2] = 0x80000000;
     for (int i = 0; i < 3; i++) {
         pio_sm_put_blocking(pio0, SM_OUT, ~fifo[i]);
     }
 }
 
-uint8_t data_buf[514];
+uint8_t data_buf[514] __attribute__((aligned(4)));
 
 bool __time_critical_func(dat_write)()
 {
@@ -257,7 +261,7 @@ bool __time_critical_func(simple_cmd_exec_with_ret_s)(int cmd, int arg, uint32_t
     cmd_write(cmd, arg);
     bool result = cmd_read_data(buffer, 6);
     if (result) {
-        *ret = __builtin_bswap32(*(uint32_t*)(buffer+1));
+        *ret = ((uint32_t)buffer[1] << 24) | ((uint32_t)buffer[2] << 16) | ((uint32_t)buffer[3] << 8) | buffer[4];
     }
     return result;
 }
@@ -425,7 +429,7 @@ bool mmc_initialize() {
         if (!simple_cmd_exec_with_ret(mmc_init_table[i], mmc_init_table[i+1], &res)) {
             return false;
         }
-        if (res & mmc_init_table[i+2] != mmc_init_table[i+3]) {
+        if ((res & mmc_init_table[i+2]) != mmc_init_table[i+3]) {
             return false;
         }
     }
@@ -492,7 +496,7 @@ void write_data(int block, const uint8_t * data, int size) {
 }
 
 extern int boot_slot;
-uint8_t temp_buf[1024 * 16];
+uint8_t temp_buf[1024 * 16] __attribute__((aligned(4)));
 
 struct fw_header {
 	uint32_t size;
@@ -510,10 +514,7 @@ bool update_bl(uint32_t start_block, uint32_t size_blocks){
     *(uint32_t*)temp_buf = 0x515205c5;
     write_data(1, temp_buf, 512);
 
-    if (start_block + size_blocks > 0x1FFF) {
-        return false;
-    }
-    else if (size_blocks > (0x10000 / 0x200) || start_block > 0x1FFF) {
+    if (size_blocks == 0 || start_block > 0x1FFF || size_blocks > (sizeof(temp_buf) / 0x200) || start_block + size_blocks > 0x1FFF) {
         return false;
     }
 
@@ -555,10 +556,7 @@ bool update_firmware(uint32_t start_block, uint32_t size_blocks) {
     // input validation
     if (start_block == 0xFFFFFFFF && size_blocks == 0xFFFFFFFF) {
         return true;
-    } else if (start_block + size_blocks > 0x1FFF) {
-        return false;
-    }
-    else if (size_blocks > 0x1c0 || start_block > 0x1FFF) {
+    } else if (size_blocks == 0 || start_block > 0x1FFF || size_blocks > 0x1c0 || start_block + size_blocks > 0x1FFF) {
         return false;
     }
     // write the new firmware

@@ -8,7 +8,7 @@
 #include "misc.h"
 #include "board_detect.h"
 
-extern int ws_pio_offset;
+extern uint32_t ws_pio_offset;
 
 #define BLINK_TIME 700
 #define SHORT_TIME ( BLINK_TIME * 2 / 10 )

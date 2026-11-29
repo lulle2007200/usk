@@ -7,7 +7,7 @@
 #include "misc.h"
 #include "board_detect.h"
 
-extern int ws_pio_offset;
+extern uint32_t ws_pio_offset;
 
 enum board_type {
     BOARD_WS = 0,
