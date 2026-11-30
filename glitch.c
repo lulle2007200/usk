@@ -146,7 +146,7 @@ void inc_tries()
 
 // random() for glitch offset array generation
 static uint32_t get_random_word(int cycles) {
-    uint32_t byte;
+    uint32_t byte = 0;
     assert(rosc_hw->status & ROSC_STATUS_ENABLED_BITS);
     for(int i=0; i < cycles; i++) {
         busy_wait_at_least_cycles(100);
